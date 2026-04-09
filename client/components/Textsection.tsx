@@ -14,83 +14,10 @@ function ArrowIcon() {
   );
 }
 
-const TARGET_TEXT = "Grow Faster";
-const CHARS = "wxyz0123456789@#$%&";
-const DECODE_DURATION = 3500;
-
-function useDecodeOnVisible(target: string, decodeMs: number) {
-  const [display, setDisplay] = useState(target);
-  // Observe the text span itself, not the whole section
-  const textRef = useRef<HTMLSpanElement>(null);
-  const rafRef = useRef<number>(0);
-  const hasRun = useRef(false);
-
-  const runDecode = useCallback(() => {
-    if (hasRun.current) return;
-    hasRun.current = true;
-
-    const start = performance.now();
-    const len = target.length;
-
-    function frame(now: number) {
-      const elapsed = now - start;
-      const progress = Math.min(elapsed / decodeMs, 1);
-      const revealedCount = Math.floor(progress * len);
-
-      setDisplay(
-        target
-          .split("")
-          .map((char, i) => {
-            if (char === " ") return " ";
-            if (i < revealedCount) return char;
-            return CHARS[Math.floor(Math.random() * CHARS.length)];
-          })
-          .join("")
-      );
-
-      if (progress < 1) {
-        rafRef.current = requestAnimationFrame(frame);
-      } else {
-        setDisplay(target);
-      }
-    }
-
-    rafRef.current = requestAnimationFrame(frame);
-  }, [target, decodeMs]);
-
-  useEffect(() => {
-    const el = textRef.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          runDecode();
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.5 }
-    );
-
-    observer.observe(el);
-
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(rafRef.current);
-    };
-  }, [runDecode]);
-
-  return { display, textRef };
-}
-
 export function TextSection() {
-  const { display, textRef } = useDecodeOnVisible(TARGET_TEXT, DECODE_DURATION);
-
   return (
     <>
       <style>{`
-        
-
         @keyframes gradientFlow {
           0%   { background-position: 0% 50%; }
           50%  { background-position: 100% 50%; }
@@ -114,7 +41,6 @@ export function TextSection() {
           background-clip: text;
           animation: gradientFlow 2.5s ease-in-out infinite;
           display: inline-block;
-          font-variant-numeric: tabular-nums;
           letter-spacing: -0.01em;
         }
 
@@ -158,8 +84,7 @@ export function TextSection() {
               <br />
               That Make Brands
               <br />
-              {/* Observer is on this span — only the word triggers decode */}
-              <span ref={textRef} className="gradient-text">{display}</span>
+              <span className="gradient-text">Grow Faster</span>
             </h1>
           </div>
 
@@ -194,31 +119,31 @@ export function TextSection() {
 
             <div className="hero-animate-4">
               <a href="#form">
-              <button
-                className="get-started-btn flex items-center gap-2 pl-[25px] pr-[6px] py-[6px] rounded-[24.81px] overflow-hidden transition-all hover:scale-[1.03] active:scale-[0.98]"
-                style={{
-                  background: "#131313",
-                  border: "none",
-                  cursor: "pointer",
-                  height: "43px",
-                }}
-              >
-                <span
+                <button
+                  className="get-started-btn flex items-center gap-2 pl-[25px] pr-[6px] py-[6px] rounded-[24.81px] overflow-hidden transition-all hover:scale-[1.03] active:scale-[0.98]"
                   style={{
-                    color: "white",
-                    fontSize: "16px",
-                    fontFamily: "Urbanist, sans-serif",
-                    fontWeight: 600,
-                    lineHeight: "21.5px",
-                    whiteSpace: "nowrap",
+                    background: "#131313",
+                    border: "none",
+                    cursor: "pointer",
+                    height: "43px",
                   }}
                 >
-                  Get Started
-                </span>
-                <span className="btn-arrow transition-transform duration-200">
-                  <ArrowIcon />
-                </span>
-              </button>
+                  <span
+                    style={{
+                      color: "white",
+                      fontSize: "16px",
+                      fontFamily: "Urbanist, sans-serif",
+                      fontWeight: 600,
+                      lineHeight: "21.5px",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Get Started
+                  </span>
+                  <span className="btn-arrow transition-transform duration-200">
+                    <ArrowIcon />
+                  </span>
+                </button>
               </a>
             </div>
           </div>
