@@ -89,22 +89,15 @@ function Card({
         </div>
 
         <div style={{ position: "relative", zIndex: 3, display: "flex", flexDirection: "column", gap: "20px" }}>
-          {/* label badge */}
           <div style={{ display: "inline-flex", alignSelf: "flex-start", padding: "6px 14px", background: tagBg, borderRadius: "8px" }}>
             <span style={{ fontFamily: "Poppins, sans-serif", fontSize: "clamp(13px,1.2vw,15px)", color: fg }}>{label}</span>
           </div>
-
-          {/* title */}
           <div style={{ fontFamily: "Poppins, sans-serif", fontSize: "clamp(36px,5vw,52px)", fontWeight: 400, lineHeight: 1.1, color: fg }}>
             {title}
           </div>
-
-          {/* description */}
           <p style={{ fontFamily: "Poppins, sans-serif", fontSize: "clamp(15px,1.3vw,17px)", fontWeight: 400, lineHeight: 1.7, color: fgMuted, margin: 0 }}>
             {description}
           </p>
-
-          {/* tags */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", paddingBottom: "22px", borderBottom: `1.5px solid ${divider}` }}>
             {tags.map((t) => (
               <span key={t} style={{ padding: "6px 12px", background: tagBg, borderRadius: "8px", fontFamily: "Poppins, sans-serif", fontSize: "clamp(12px,1vw,14px)", color: fg }}>
@@ -112,8 +105,6 @@ function Card({
               </span>
             ))}
           </div>
-
-          {/* stats */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "clamp(20px,4vw,40px)", alignItems: "flex-start" }}>
             {stats.map((s) => (
               <div key={s.label + s.value} style={{ display: "flex", flexDirection: "column" }}>
@@ -134,6 +125,11 @@ function Card({
 
 /* ══════════════════════════════════════════════════════════════
    SWIPE CTA
+   FIX 1: Mount reset — cleans stale state after back-navigation
+   FIX 2: Always reset dragX to 0 if threshold not reached
+   FIX 3: Snap knob to edge visually before navigating
+   FIX 4: Native touch events (passive:false) for reliable mobile drag
+   FIX 5: Skip pointer events for touch — native handlers take over
 ══════════════════════════════════════════════════════════════ */
 function SwipeCTA({
   leftHref,
@@ -149,59 +145,162 @@ function SwipeCTA({
   centerImage: string;
 }) {
   const KNOB_SIZE = 56;
-  const THRESHOLD = 160;
+  const THRESHOLD = 120; // slightly lower — easier on mobile
 
-  const trackRef  = useRef<HTMLDivElement>(null);
-  const [trackW, setTrackW] = useState(660);
-  const [dragX, setDragX]   = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const [committed, setCommitted] = useState<"left"|"right"|null>(null);
-  const startX = useRef(0);
+  const trackRef    = useRef<HTMLDivElement>(null);
+  const knobRef     = useRef<HTMLDivElement>(null);
 
+  const [trackW, setTrackW]       = useState(660);
+  const [dragX, setDragX]         = useState(0);
+  const [dragging, setDragging]   = useState(false);
+  const [committed, setCommitted] = useState<"left" | "right" | null>(null);
+
+  // Refs mirror state for use inside native event listeners
+  const startXRef    = useRef(0);
+  const dragXRef     = useRef(0);
+  const draggingRef  = useRef(false);
+  const committedRef = useRef<"left" | "right" | null>(null);
+  const halfTrackRef = useRef(0);
+
+  /* ── Reset on mount (back-navigation cleanup) ── */
+  useEffect(() => {
+    setDragX(0);
+    setCommitted(null);
+    setDragging(false);
+    dragXRef.current     = 0;
+    committedRef.current = null;
+    draggingRef.current  = false;
+  }, []);
+
+  /* ── Track width observer ── */
   useEffect(() => {
     const el = trackRef.current;
     if (!el) return;
-    const obs = new ResizeObserver(() => setTrackW(el.offsetWidth));
+    const update = () => {
+      const w = el.offsetWidth;
+      setTrackW(w);
+      halfTrackRef.current = (w - KNOB_SIZE) / 2;
+    };
+    const obs = new ResizeObserver(update);
     obs.observe(el);
-    setTrackW(el.offsetWidth);
+    update();
     return () => obs.disconnect();
   }, []);
 
-  const halfTrack = (trackW - KNOB_SIZE) / 2;
-  const clampedX  = Math.max(-halfTrack, Math.min(halfTrack, dragX));
-  const progress  = halfTrack > 0 ? clampedX / halfTrack : 0;
+  /* ── Native touch handlers (passive:false so we can preventDefault) ──
+     React's synthetic touch events are passive by default in most browsers,
+     which means preventDefault() is ignored and the page scrolls instead of
+     dragging. Attaching natively with passive:false solves this.
+  ── */
+  useEffect(() => {
+    const knob = knobRef.current;
+    if (!knob) return;
 
-  const leftOpacity  = dragX < 0 ? Math.min(1, Math.abs(dragX) / THRESHOLD) : 0.30;
-  const rightOpacity = dragX > 0 ? Math.min(1, dragX / THRESHOLD)           : 0.30;
+    function onTouchStart(e: TouchEvent) {
+      if (committedRef.current) return;
+      draggingRef.current = true;
+      setDragging(true);
+      startXRef.current = e.touches[0].clientX - dragXRef.current;
+    }
 
+    function onTouchMove(e: TouchEvent) {
+      if (!draggingRef.current) return;
+      e.preventDefault(); // ← blocks page scroll during horizontal drag
+      const half    = halfTrackRef.current;
+      const raw     = e.touches[0].clientX - startXRef.current;
+      const clamped = Math.max(-half, Math.min(half, raw));
+      dragXRef.current = clamped;
+      setDragX(clamped);
+    }
+
+    function onTouchEnd() {
+      if (!draggingRef.current) return;
+      draggingRef.current = false;
+      setDragging(false);
+
+      const cx   = dragXRef.current;
+      const half = halfTrackRef.current;
+
+      if (cx <= -THRESHOLD) {
+        committedRef.current = "left";
+        setCommitted("left");
+        dragXRef.current = -half;
+        setDragX(-half); // snap to edge, then navigate
+        setTimeout(() => { window.location.href = leftHref; }, 600);
+      } else if (cx >= THRESHOLD) {
+        committedRef.current = "right";
+        setCommitted("right");
+        dragXRef.current = half;
+        setDragX(half); // snap to edge, then navigate
+        setTimeout(() => { window.location.href = rightHref; }, 600);
+      } else {
+        dragXRef.current = 0;
+        setDragX(0); // always snap back if not committed
+      }
+    }
+
+    knob.addEventListener("touchstart",  onTouchStart,  { passive: true  });
+    knob.addEventListener("touchmove",   onTouchMove,   { passive: false }); // ← key
+    knob.addEventListener("touchend",    onTouchEnd,    { passive: true  });
+    knob.addEventListener("touchcancel", onTouchEnd,    { passive: true  });
+
+    return () => {
+      knob.removeEventListener("touchstart",  onTouchStart);
+      knob.removeEventListener("touchmove",   onTouchMove);
+      knob.removeEventListener("touchend",    onTouchEnd);
+      knob.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [leftHref, rightHref]);
+
+  /* ── Pointer handlers — desktop mouse only, skip touch ── */
   function onPointerDown(e: React.PointerEvent) {
+    if (e.pointerType === "touch") return; // handled natively above
     if (committed) return;
     setDragging(true);
-    startX.current = e.clientX - dragX;
+    draggingRef.current = true;
+    startXRef.current = e.clientX - dragX;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   }
+
   function onPointerMove(e: React.PointerEvent) {
-    if (!dragging) return;
-    setDragX(e.clientX - startX.current);
+    if (e.pointerType === "touch" || !dragging) return;
+    const half    = (trackW - KNOB_SIZE) / 2;
+    const clamped = Math.max(-half, Math.min(half, e.clientX - startXRef.current));
+    dragXRef.current = clamped;
+    setDragX(clamped);
   }
-  function onPointerUp() {
-    if (!dragging) return;
+
+  function onPointerUp(e: React.PointerEvent) {
+    if (e.pointerType === "touch" || !dragging) return;
     setDragging(false);
-    if (clampedX <= -THRESHOLD) {
+    draggingRef.current = false;
+
+    const half = (trackW - KNOB_SIZE) / 2;
+    const cx   = dragXRef.current;
+
+    if (cx <= -THRESHOLD) {
+      setDragX(-half);
       setCommitted("left");
-      setTimeout(() => { window.location.href = leftHref; }, 400);
-    } else if (clampedX >= THRESHOLD) {
+      setTimeout(() => { window.location.href = leftHref; }, 600);
+    } else if (cx >= THRESHOLD) {
+      setDragX(half);
       setCommitted("right");
-      setTimeout(() => { window.location.href = rightHref; }, 400);
+      setTimeout(() => { window.location.href = rightHref; }, 600);
     } else {
+      dragXRef.current = 0;
       setDragX(0);
     }
   }
 
-  const fillOpacity = Math.abs(progress) * 0.92;
-  const fillBg = progress < 0
+  const halfTrack    = (trackW - KNOB_SIZE) / 2;
+  const clampedX     = Math.max(-halfTrack, Math.min(halfTrack, dragX));
+  const progress     = halfTrack > 0 ? clampedX / halfTrack : 0;
+  const leftOpacity  = dragX < 0 ? Math.min(1, Math.abs(dragX) / THRESHOLD) : 0.30;
+  const rightOpacity = dragX > 0 ? Math.min(1, dragX / THRESHOLD)           : 0.30;
+  const fillOpacity  = Math.abs(progress) * 0.92;
+  const fillBg       = progress < 0
     ? "linear-gradient(to right, #D1212B, #E55700)"
-    : "linear-gradient(to left, #D1212B, #E55700)";
+    : "linear-gradient(to left,  #D1212B, #E55700)";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, userSelect: "none", width: "100%", maxWidth: 760 }}>
@@ -250,6 +349,7 @@ function SwipeCTA({
 
         {/* knob */}
         <div
+          ref={knobRef}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -266,7 +366,7 @@ function SwipeCTA({
             transition: dragging ? "none" : "transform 0.42s cubic-bezier(0.23,1,0.32,1)",
             display: "flex", alignItems: "center", justifyContent: "center",
             overflow: "hidden",
-            touchAction: "none",
+            touchAction: "none", // hands touch control to our listeners
             zIndex: 10,
             flexShrink: 0,
           }}
@@ -299,11 +399,8 @@ export function TwoForcesSection({
   return (
     <>
       <style>{`
-        
-
         .tfs-section * { box-sizing: border-box; }
 
-        /* ── cards grid ── */
         .tfs-cards {
           width: 100%;
           display: grid;
@@ -312,17 +409,13 @@ export function TwoForcesSection({
           align-items: stretch;
         }
 
-        /* ── tablet: still side by side but tighter ── */
         @media (max-width: 1023px) {
           .tfs-cards { gap: 14px; }
           .tfs-card  { border-radius: 32px !important; }
         }
 
-        /* ── mobile: full-width stacked cards ── */
         @media (max-width: 767px) {
-          .tfs-section-inner {
-            padding: 40px 16px 60px !important;
-          }
+          .tfs-section-inner { padding: 40px 16px 60px !important; }
           .tfs-cards {
             grid-template-columns: 1fr !important;
             gap: 16px;
@@ -334,7 +427,6 @@ export function TwoForcesSection({
           }
         }
 
-        /* ── small mobile ── */
         @media (max-width: 400px) {
           .tfs-section-inner { padding: 28px 12px 48px !important; }
           .tfs-card          { border-radius: 22px !important; }
@@ -361,7 +453,6 @@ export function TwoForcesSection({
             gap: "clamp(32px,4vw,56px)",
           }}
         >
-          {/* Heading */}
           <h2 style={{
             fontFamily: "Questrial, sans-serif",
             fontSize: "clamp(28px,5.5vw,72px)",
@@ -374,7 +465,6 @@ export function TwoForcesSection({
             Two Forces.&nbsp;&nbsp;&nbsp;One Brand.
           </h2>
 
-          {/* Cards — each navigates to its respective page */}
           <div className="tfs-cards">
             <Card
               dark={false}
@@ -382,8 +472,7 @@ export function TwoForcesSection({
               number="01"
               href={paidHref}
               title={<>Performance<br />Services</>}
-              description="From Google Search to Meta to programmatic display
-We build and manage paid campaigns that hit the right people at the right moment. Every rupee tracked. Every click intentional."
+              description="From Google Search to Meta to programmatic display — we build and manage paid campaigns that hit the right people at the right moment. Every rupee tracked. Every click intentional."
               tags={["Paid Search (Google & Bing)", "Paid Social (Meta, LinkedIn, X)", "Programmatic Advertising", "Campaign setup", "Management & Reporting"]}
               stats={[
                 { value: "-38%", label: "Cost Per Lead" },
@@ -397,8 +486,7 @@ We build and manage paid campaigns that hit the right people at the right moment
               number="02"
               href={organicHref}
               title={<>Creative &<br />Growth Services</>}
-              description="Sustainable visibility built through search engine optimisation, content strategy, and platform growth. 
-We make your brand the one people find and keep coming back to."
+              description="Sustainable visibility built through search engine optimisation, content strategy, and platform growth. We make your brand the one people find and keep coming back to."
               tags={["On-page & off-page SEO", "Keyword strategy & content", "Local & national SEO", "Monthly performance tracking"]}
               stats={[
                 { value: "6mo",  label: "To First Peak"  },
@@ -408,7 +496,6 @@ We make your brand the one people find and keep coming back to."
             />
           </div>
 
-          {/* Swipe CTA */}
           <SwipeCTA
             leftHref={paidHref}
             rightHref={organicHref}
