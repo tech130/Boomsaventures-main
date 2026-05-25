@@ -251,6 +251,30 @@ export default function BoomsaFooter() {
                     lineHeight: "24px",
                   }}
                 >
+                  Head Office Location
+                </div>
+                <div
+                  style={{
+                    color: "white",
+                    fontSize: 15,
+                    fontFamily: "Inter, sans-serif",
+                    lineHeight: "24px",
+                    maxWidth: 155,
+                  }}
+                >
+                 
+46/10 2ND CROSS STREET,
+CIT NAGAR, CHENNAI 
+ <br/> 600 035.
+                </div>
+                {/* <div
+                  style={{
+                    color: "rgba(255,255,255,0.5)",
+                    fontSize: 15,
+                    fontFamily: "Inter, sans-serif",
+                    lineHeight: "24px",
+                  }}
+                >
                   Call Us Directly
                 </div>
                 <div
@@ -262,7 +286,7 @@ export default function BoomsaFooter() {
                   }}
                 >
                   805-606-7778
-                </div>
+                </div> */}
                 <div
                   style={{
                     color: "rgba(255,255,255,0.5)",
@@ -271,7 +295,7 @@ export default function BoomsaFooter() {
                     lineHeight: "24px",
                   }}
                 >
-                  Location
+                  Regional Office Location
                 </div>
                 <div
                   style={{
@@ -279,7 +303,7 @@ export default function BoomsaFooter() {
                     fontSize: 15,
                     fontFamily: "Inter, sans-serif",
                     lineHeight: "24px",
-                    maxWidth: 155,
+                    maxWidth: 180,
                   }}
                 >
                   New Door No.782, Old No.427, 1st Floor, Anna Salai, Nandanam, Chennai, Tamil Nadu <br/> 600 035.
