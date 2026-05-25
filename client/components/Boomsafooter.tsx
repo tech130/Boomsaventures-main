@@ -243,31 +243,7 @@ export default function BoomsaFooter() {
                 Contact US
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-                <div
-                  style={{
-                    color: "rgba(255,255,255,0.5)",
-                    fontSize: 15,
-                    fontFamily: "Inter, sans-serif",
-                    lineHeight: "24px",
-                  }}
-                >
-                  Head Office Location
-                </div>
-                <div
-                  style={{
-                    color: "white",
-                    fontSize: 15,
-                    fontFamily: "Inter, sans-serif",
-                    lineHeight: "24px",
-                    maxWidth: 155,
-                  }}
-                >
-                 
-46/10 2ND CROSS STREET,
-CIT NAGAR, CHENNAI 
- <br/> 600 035.
-                </div>
-                {/* <div
+                 <div
                   style={{
                     color: "rgba(255,255,255,0.5)",
                     fontSize: 15,
@@ -286,7 +262,7 @@ CIT NAGAR, CHENNAI
                   }}
                 >
                   805-606-7778
-                </div> */}
+                </div>
                 <div
                   style={{
                     color: "rgba(255,255,255,0.5)",
@@ -295,9 +271,34 @@ CIT NAGAR, CHENNAI
                     lineHeight: "24px",
                   }}
                 >
-                  Regional Office Location
+                   Location
                 </div>
                 <div
+                  style={{
+                    color: "white",
+                    fontSize: 15,
+                    fontFamily: "Inter, sans-serif",
+                    lineHeight: "24px",
+                    maxWidth: 155,
+                  }}
+                >
+                 
+46/10 2ND CROSS STREET,
+CIT NAGAR, CHENNAI 
+ <br/> 600 035.
+                </div>
+               
+                {/* <div
+                  style={{
+                    color: "rgba(255,255,255,0.5)",
+                    fontSize: 15,
+                    fontFamily: "Inter, sans-serif",
+                    lineHeight: "24px",
+                  }}
+                >
+                  Regional Office Location
+                </div> */}
+                {/* <div
                   style={{
                     color: "white",
                     fontSize: 15,
@@ -307,7 +308,7 @@ CIT NAGAR, CHENNAI
                   }}
                 >
                   New Door No.782, Old No.427, 1st Floor, Anna Salai, Nandanam, Chennai, Tamil Nadu <br/> 600 035.
-                </div>
+                </div> */}
               </div>
             </div>
           </div>
